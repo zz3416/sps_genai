@@ -65,3 +65,41 @@ curl -X POST http://127.0.0.1:8000/classify-image \
 docker build -t sps-genai .
 docker run --rm -p 8000:80 sps-genai
 ```
+
+## Assignment 4 image generation
+
+Train both models on the CIFAR-10 training split. The script saves
+`models/diffusion_cifar10.pth` and `models/ebm_cifar10.pth`. It uses
+Apple MPS or CUDA when available and otherwise uses CPU. The included
+checkpoints were trained on all 50,000 training images with seed 42 and batch
+size 128. Diffusion ran for 5 epochs. The EBM ran for 4 epochs with 8 Langevin
+steps per training batch. These checkpoints provide a baseline for testing
+the API.
+
+```bash
+uv run python -m app.train_advanced_images diffusion
+uv run python -m app.train_advanced_images ebm
+```
+
+The diffusion U-Net learns to predict the noise added at a randomly sampled
+timestep. The EBM learns to assign lower energy to real images than to
+generated negatives. Its Langevin sampler differentiates energy with respect
+to pixels. The EBM optimizer separately differentiates the training loss with
+respect to the model weights.
+
+Build the Docker image after both checkpoints are present. The Dockerfile copies
+`models/` into the container. Include both checkpoints in the GitHub commit
+so the instructor can build and query the image without retraining.
+
+```bash
+docker build -t sps-genai .
+docker run --rm -p 8000:80 sps-genai
+```
+
+```bash
+curl --fail -X POST 'http://127.0.0.1:8000/generate-images/diffusion?num_samples=4' -o diffusion.png
+curl --fail -X POST 'http://127.0.0.1:8000/generate-images/ebm?num_samples=4' -o ebm.png
+```
+
+Both endpoints return PNG grids and accept 1–16 samples per request. They return
+HTTP 503 when the corresponding checkpoint is missing.

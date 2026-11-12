@@ -3,6 +3,7 @@
 from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from .advanced_image_service import generate_cifar_images
 from .bigram_model import BigramModel
 from .cnn_service import classify_image
 from .embedding_model import calculate_embedding
@@ -98,3 +99,31 @@ def generate_mnist_images(
         raise HTTPException(status_code=503, detail=str(error)) from error
 
     return Response(content=image_bytes, media_type="image/png")
+
+
+@app.post(
+    "/generate-images/diffusion",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}, 503: {"description": "Checkpoint missing."}},
+)
+def generate_diffusion_images(num_samples: int = Query(default=4, ge=1, le=16)) -> Response:
+    """Generate a PNG grid of CIFAR-10 samples using reverse diffusion."""
+    try:
+        images = generate_cifar_images("diffusion", num_samples)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return Response(content=images, media_type="image/png")
+
+
+@app.post(
+    "/generate-images/ebm",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}, 503: {"description": "Checkpoint missing."}},
+)
+def generate_energy_images(num_samples: int = Query(default=4, ge=1, le=16)) -> Response:
+    """Generate a PNG grid of CIFAR-10 samples using Langevin dynamics."""
+    try:
+        images = generate_cifar_images("ebm", num_samples)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return Response(content=images, media_type="image/png")
