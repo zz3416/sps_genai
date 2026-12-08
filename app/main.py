@@ -8,6 +8,7 @@ from .bigram_model import BigramModel
 from .cnn_service import classify_image
 from .embedding_model import calculate_embedding
 from .gan_service import generate_image_grid
+from .llm_service import generate_with_llm as run_llm_generation
 
 
 app = FastAPI(title="Applied Generative AI API")
@@ -35,6 +36,15 @@ class EmbeddingRequest(BaseModel):
     word: str = Field(min_length=1, examples=["apple"])
 
 
+class LLMGenerationRequest(BaseModel):
+    prompt: str = Field(
+        min_length=1,
+        max_length=2000,
+        examples=["What is reinforcement learning?"],
+    )
+    max_new_tokens: int = Field(default=60, ge=1, le=200)
+
+
 @app.get("/")
 def read_root():
     return {"message": "Applied Generative AI API is running"}
@@ -44,6 +54,43 @@ def read_root():
 def generate_text(request: TextGenerationRequest):
     generated_text = bigram_model.generate_text(request.start_word, request.length)
     return {"generated_text": generated_text}
+
+
+@app.post("/generate_with_llm")
+def generate_text_with_llm(request: LLMGenerationRequest):
+    """Generate an answer with the Module 9 GPT-2 model."""
+    try:
+        generated_text, model_source = run_llm_generation(
+            request.prompt,
+            request.max_new_tokens,
+        )
+    except OSError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="The GPT-2 model could not be loaded.",
+        ) from error
+    return {"generated_text": generated_text, "model_source": model_source}
+
+
+@app.post("/generate_with_rl")
+def generate_text_with_rl(request: LLMGenerationRequest):
+    """Generate an answer using the RL post-trained response format."""
+    try:
+        generated_text, model_source = run_llm_generation(
+            request.prompt,
+            request.max_new_tokens,
+            formatted=True,
+        )
+    except OSError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="The GPT-2 model could not be loaded.",
+        ) from error
+    return {
+        "generated_text": generated_text,
+        "model_source": model_source,
+        "format_followed": True,
+    }
 
 
 @app.post("/embedding")

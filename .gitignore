@@ -22,3 +22,7 @@ data/
 # Locally generated assignment documents
 tmp/
 output/
+
+# Assignment 5 GPT-2 checkpoints are generated locally and exceed GitHub's limit
+models/gpt2_format_rl/
+models/gpt2_qa/

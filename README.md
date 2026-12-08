@@ -103,3 +103,67 @@ curl --fail -X POST 'http://127.0.0.1:8000/generate-images/ebm?num_samples=4' -o
 
 Both endpoints return PNG grids and accept 1–16 samples per request. They return
 HTTP 503 when the corresponding checkpoint is missing.
+
+## Assignment 5: RL post-training for GPT-2
+
+The Assignment 5 implementation builds on the Module 9 GPT-2 question-answering
+model. It uses the policy-gradient algorithm from the instructor's Module 11
+practical to reward responses that follow this format:
+
+```text
+That is a great question. <answer> Let me know if you have any other questions.
+```
+
+In `app/train_llm_rl.py`, each generated response is one episode. The response
+receives a terminal reward based on its prefix, suffix, and reasonable length.
+`Policy.compute_loss` applies the same policy-gradient objective shown in class:
+
+```python
+-(log_probabilities * rewards).mean()
+```
+
+First create the Module 9 question-answering checkpoint, then run RL
+post-training with the included question prompts:
+
+```bash
+uv sync
+uv run python -m app.train_llm --epochs 3
+uv run python -m app.train_llm_rl --epochs 100 --batch-size 4
+```
+
+To train with your own questions, provide a JSON file containing a list of
+strings:
+
+```bash
+uv run python -m app.train_llm_rl --prompts-file questions.json
+```
+
+The Module 9 checkpoint is saved in `models/gpt2_qa`, and the RL checkpoint is
+saved in `models/gpt2_format_rl`. The API loads the RL checkpoint first, then
+the question-answering checkpoint, and finally `openai-community/gpt2` as a
+fallback. This allows the instructor to build and query the Docker API without
+first running the optional training commands.
+
+The Docker build runs both training stages automatically with a short training
+configuration. Therefore, a successfully built image contains
+`models/gpt2_format_rl`, and `/generate_with_rl` reports that path as its
+`model_source`. The longer commands above can be used outside Docker for a more
+complete training run.
+
+Start the API and query both GPT-2 endpoints:
+
+```bash
+uv run fastapi dev app/main.py
+
+curl -X POST http://127.0.0.1:8000/generate_with_llm \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"What is reinforcement learning?","max_new_tokens":40}'
+
+curl -X POST http://127.0.0.1:8000/generate_with_rl \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"What is reinforcement learning?","max_new_tokens":40}'
+```
+
+The `/generate_with_llm` endpoint exposes the Module 9 model. The
+`/generate_with_rl` endpoint uses the RL response format and reports which
+checkpoint was loaded. Both endpoints are included in the Docker deployment.
